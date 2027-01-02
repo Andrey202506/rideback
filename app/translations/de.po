@@ -4191,3 +4191,12 @@ msgstr "Erstelle eine Anwendung auf developers.wahooligan.com mit Confidential: 
 
 msgid "%s · %s %s at %s %%"
 msgstr "%s · %s %s bei %s %% Steigung"
+
+msgid "End workout"
+msgstr "Training beenden"
+
+msgid "Stop the workout and keep riding the route as usual"
+msgstr "Training beenden und die Fahrt normal fortsetzen"
+
+msgid "Workout ended"
+msgstr "Training beendet"

@@ -5422,3 +5422,12 @@ msgstr "Создайте приложение на developers.wahooligan.com, у
 
 msgid "%s · %s %s at %s %%"
 msgstr "%s · %s %s с уклоном %s %%"
+
+msgid "End workout"
+msgstr "Закончить тренировку"
+
+msgid "Stop the workout and keep riding the route as usual"
+msgstr "Остановить тренировку и продолжить заезд в обычном режиме"
+
+msgid "Workout ended"
+msgstr "Тренировка завершена"

@@ -1695,6 +1695,10 @@ msgstr ""
 msgid "End course for everyone"
 msgstr ""
 
+#: app/ui/ride_pause_menu.gd
+msgid "End workout"
+msgstr ""
+
 #: app/ui/ui_theme.gd
 msgid "Endurance"
 msgstr ""
@@ -4155,6 +4159,10 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
+#: app/ui/ride_pause_menu.gd
+msgid "Stop the workout and keep riding the route as usual"
+msgstr ""
+
 #: core/orqwa-app/src/failure.rs core/orqwa-upload/src/strava.rs
 msgid "Strava has switched off your API application: the account that owns it needs a Strava subscription. Subscribe, reactivate the application in Strava's API settings, then upload again."
 msgstr ""
@@ -5017,6 +5025,10 @@ msgstr ""
 
 #: app/ui/workout_editor.gd
 msgid "Workout editor"
+msgstr ""
+
+#: app/scenes/ride_screen.gd
+msgid "Workout ended"
 msgstr ""
 
 #: app/scenes/button_dialog.gd

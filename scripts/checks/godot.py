@@ -24,7 +24,7 @@ HEADLESS_POPUP = re.compile(r"^ERROR: Window \d+ spawned at invalid position: .*
 HEADLESS = """
 ride ui group_ui seasons touch summary workouts devices window dialog settings settings_window
 benchmark camera
-ride_menu ride_dock
+ride_menu ride_dock end_workout
 home
 tree_lod building_detail hud course course_loading rider profile analysis upload error moment
 ride_clock picked_file world_file world_pieces authored_detail authored_texture performance

@@ -14,6 +14,7 @@ const MAIN_SCENE: String = "res://scenes/main.tscn"
 ## is not a way of the ride at all (MENYU.md, этап 3, п. 1).
 const WAYS: Array[String] = [
 	"Resume",
+	"End workout",
 	"Settings",
 	"Devices",
 	"Finish and save",
@@ -119,7 +120,14 @@ func _run() -> void:
 	_check(not "Quit the application" in words, "and no such word among the ways: %s" % [words])
 	var connection_way: Button = menu.get("_connection")
 	var finish_way: Button = menu.get("_finish")
-	var column: Array[Button] = [resume, settings_way, connection_way, finish_way, quit_way]
+	var end_way: Button = menu.get("_end_workout")
+	var column: Array[Button] = [
+		resume, end_way, settings_way, connection_way, finish_way, quit_way
+	]
+	_check(
+		end_way.visible and end_way.text == tr("End workout"),
+		"a running workout offers the way to end it: %s" % end_way.text
+	)
 	for way: Button in column:
 		_check(
 			way.custom_minimum_size == Vector2(360, 56),

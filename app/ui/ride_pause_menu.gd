@@ -33,9 +33,12 @@ signal settings_requested
 ## The devices were asked for: the window opens on its Connection sheet, where the trainer and
 ## the sensors are paired (R346).
 signal connection_requested
+## The rider wants the workout ended and the ride to go on in the ordinary way (02.01).
+signal workout_end_requested
 
 var _finish: Button = Button.new()
 var _quit: Button = Button.new()
+var _end_workout: Button = Button.new()
 var _settings: Button = Button.new()
 var _connection: Button = Button.new()
 ## The first button of the column, and the way the dialog's keys take: Esc, Enter, Space and a
@@ -84,6 +87,15 @@ func _build_actions() -> void:
 	_resume.tooltip_text = tr("The ride goes on, and this menu closes")
 	UiTheme.primary_button(_resume)
 	_resume.pressed.connect(_resumed)
+	_end_workout.text = tr("End workout")
+	_end_workout.tooltip_text = tr("Stop the workout and keep riding the route as usual")
+	UiTheme.navigation_button(_end_workout)
+	_end_workout.visible = false
+	_end_workout.pressed.connect(
+		func() -> void:
+			hide()
+			workout_end_requested.emit()
+	)
 	_settings.text = tr("Settings")
 	_settings.tooltip_text = tr("Camera, difficulty, weather, HUD")
 	UiTheme.navigation_button(_settings)
@@ -131,7 +143,7 @@ func _build_actions() -> void:
 	# Five equal ways of 360 x 56 with 16 px between them (MENYU.md, этап 3, п. 1).
 	actions.add_theme_constant_override("separation", 16)
 	content.add_child(actions)
-	for button: Button in [_resume, _settings, _connection, _finish, _quit]:
+	for button: Button in [_resume, _end_workout, _settings, _connection, _finish, _quit]:
 		button.custom_minimum_size = Vector2(360, 56)
 		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		actions.add_child(button)
@@ -141,6 +153,11 @@ func _ask_quit() -> void:
 	UiScale.popup(_confirm_quit, Vector2i(480, 125))
 	# The ride is kept, not lost, until the rider says otherwise.
 	UiTheme.cancel_button(_confirm_quit).grab_focus()
+
+
+## Shows the way to end the running workout; it stays out of the menu of an ordinary ride.
+func set_workout_available(active: bool) -> void:
+	_end_workout.visible = active
 
 
 func _quit_confirmed() -> void:
@@ -168,7 +185,7 @@ func takes_settings_back() -> bool:
 ## Opens the menu over the paused ride, with the way back to it focused.
 func open() -> void:
 	dismiss()
-	UiScale.popup(self, Vector2i(420, 480))
+	UiScale.popup(self, Vector2i(420, 552 if _end_workout.visible else 480))
 	_resume.grab_focus()
 
 

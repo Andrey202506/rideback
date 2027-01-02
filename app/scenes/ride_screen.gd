@@ -1,7 +1,6 @@
 class_name RideScreen
 extends Control
-## Ride metrics, course map/profile and controls (R48), with workout targets (R56).
-## Workouts without a course show power and heart-rate charts over their own backdrop (R58).
+## Ride metrics, map/profile and controls (R48), workout targets (R56), charts on its own (R58).
 
 signal closed
 ## The ride was saved to `path`; show its summary (R42).
@@ -50,11 +49,9 @@ var _saved: bool = false
 var _toast_left: float = 0.0
 ## The moments of the ride (R124).
 var _moment_card: MomentCard = MomentCard.new()
-## The panel of the ride's actions at the bottom center: the cells, the camera's row, the
-## effort's steps (#53, #189, R276, R346; 22.12, п. 10).
+## The panel of the ride's actions at the bottom center (#53, #189, R276, R346; 22.12, п. 10).
 var _dock: RideDock = RideDock.new()
-## The single orange word in the bottom left corner, the ride's way into its menu: the pause and
-## the menu are one action (R342, R346). The panel holds everything else (22.12, п. 10).
+## The single orange word in the bottom left corner, the ride's way into its menu (R342, R346).
 var _menu_button: RideMenuButton = RideMenuButton.new()
 ## The ghost, its marks and the pace, moved out of this file on 24.12 (раздел В).
 var _ghost: RideGhost = RideGhost.new()
@@ -189,15 +186,13 @@ func _ready() -> void:
 	ride_theme.set_stylebox("panel", "PanelContainer", RideStyle.panel())
 	ride_theme.set_stylebox("panel", "Panel", RideStyle.panel())
 	ride_theme.set_color("font_color", "Label", UiTheme.RIDE_TEXT)
-	# The ride's own buttons (the chart's keys, the plate's marks) read white on the dark plates
-	# too; the windows under the ride keep their own themes (запись Claude 19:30, п. 2).
+	# The ride's own buttons read white on the dark plates too (запись Claude 19:30, п. 2).
 	for kind: String in [
 		"font_color", "font_hover_color", "font_pressed_color", "font_focus_color"
 	]:
 		ride_theme.set_color(kind, "Button", UiTheme.RIDE_TEXT)
 	ride_theme.set_color("font_disabled_color", "Button", Color(UiTheme.RIDE_TEXT, 0.45))
-	# The hint over the road is dark too: its plate comes from the ride's strip, so the white
-	# words of the theme above read on it (запись Claude 20:20, п. 1).
+	# The hint over the road is dark too, its plate from the ride's strip (запись Claude 20:20).
 	ride_theme.set_stylebox("panel", "TooltipPanel", RideStyle.strip())
 	theme = ride_theme
 	_pause_banner.add_theme_stylebox_override("panel", RideStyle.pause_banner())
@@ -208,8 +203,7 @@ func _ready() -> void:
 	var opaque: StyleBoxFlat = RideStyle.panel()
 	opaque.bg_color = Color(0.1, 0.11, 0.12)
 	map_panel.add_theme_stylebox_override("panel", opaque)
-	# The grade of the road in the map's corner (раздел В): its word rides on its own dark plate,
-	# as it was unreadable on the route's line (запись Claude 26.12, 19:10, п. 3).
+	# The grade of the road in the map's corner (раздел В), its word on its own dark plate.
 	_map_grade.add_theme_font_size_override("font_size", UiTheme.HINT)
 	_map_grade.add_theme_color_override("font_color", UiTheme.RIDE_TEXT)
 	_map_grade.add_theme_stylebox_override("normal", RideStyle.strip())
@@ -266,6 +260,7 @@ func _ready() -> void:
 	_menu.quit_without_saving.connect(_on_abort_requested)
 	_menu.settings_requested.connect(_open_settings)
 	_menu.connection_requested.connect(_open_connection)
+	_menu.workout_end_requested.connect(_on_menu_end_workout)
 	add_child(_moment_card)
 	_moment_card.shown.connect(func(_text: String) -> void: _cards.play_chime())
 	add_child(_overlay_hud)
@@ -365,8 +360,7 @@ func _process(delta: float) -> void:
 	_hud.show_values(metrics, state["watts_per_kg"], state["power_zone"], details)
 	var zones: Dictionary = state["metric_zones"]
 	_hud.show_zones(zones)
-	# The top row shows on a course, where the way gone and the way left are known (раздел В).
-	# Coming and going, it changes what the left block draws: the four figures are not shown twice.
+	# The top row shows on a course (раздел В): the left block skips its four figures then.
 	var on_course: bool = state.has("x")
 	if _top_line.visible != on_course:
 		_top_line.visible = on_course
@@ -444,8 +438,7 @@ func set_overlay(on: bool) -> void:
 		return
 	if on:
 		_moment_card.clear()
-		# The overlay is too small for dialogs; the menu is a window of its own, so it is asked
-		# to step aside. The ride keeps the state it was paused in.
+		# The overlay is too small for dialogs; the ride keeps the state it was paused in.
 		_menu.dismiss()
 		_overlay_hud.begin(_orqwa.hud_layout(not _workout.is_empty()), _imperial, _workout)
 		_hidden_by_overlay.clear()
@@ -510,11 +503,11 @@ func _on_settings_closed() -> void:
 		and _menu.takes_settings_back()
 		and not _finished
 	):
+		_menu.set_workout_available(_workout_can_end())
 		_menu.open.call_deferred()
 
 
-## The one settings window of the ride (ZADANIE.md, раздел Д), built on first use and bound to
-## the ride: its options, the HUD, the rider's figures and the devices all come through it.
+## The one settings window of the ride (ZADANIE.md, раздел Д), bound to ride, rider and devices.
 func _ensure_settings_window() -> SettingsWindow:
 	if _settings_window == null:
 		_settings_window = SettingsWindow.new()
@@ -531,8 +524,7 @@ func _ensure_settings_window() -> SettingsWindow:
 	return _settings_window
 
 
-## The devices, in the settings' own window: the ride's menu asks, and the rider's trainer and
-## sensors are paired without leaving the ride (R346).
+## The devices, in the settings' own window: paired without leaving the ride (R346).
 func _open_connection() -> void:
 	_sync_ride_options()
 	_ensure_settings_window().open_in_ride(SettingsWindow.Sheet.CONNECTION, _options, _ride_world())
@@ -545,8 +537,7 @@ func _on_options_changed(options: Dictionary) -> void:
 	_options = options
 	_sync_ride_options()
 	_world.apply_options(options)
-	# The wind's switch can also be flipped in the ride's settings: it takes effect at once
-	# (VETER-I-SINHRONIZACIYA.md, 1).
+	# The wind's switch can also be flipped in the ride's settings (VETER-I-SINHRONIZACIYA.md, 1).
 	var wind_forecast: bool = options.get("wind_forecast", true)
 	if _orqwa.has_method("set_wind_choice"):
 		_orqwa.call("set_wind_choice", wind_forecast)
@@ -597,8 +588,7 @@ func _on_profile_changed(profile: Dictionary) -> void:
 	_apply_profile(profile, before)
 
 
-## The settings window writes the rider's and the bike's fields itself (ZADANIE.md, Д: applied
-## at once), so the ride follows the profile it now has.
+## The settings window writes the rider's and the bike's fields itself: the ride follows (Д).
 func _on_settings_profile_changed() -> void:
 	var profile: Dictionary = _orqwa.profile()
 	_apply_profile(profile, profile)
@@ -646,8 +636,7 @@ func _on_finish_requested() -> void:
 
 
 func _on_abort_requested() -> void:
-	# The ride is dropped, not saved: "Main menu" asked to go home, and going home is what this
-	# does too, so the flag goes with the ride.
+	# The ride is dropped, not saved, so the flag for going home goes with it.
 	_leaving = false
 	_orqwa.set_paused(true)
 	_orqwa.abort_ride()
@@ -655,8 +644,7 @@ func _on_abort_requested() -> void:
 	closed.emit()
 
 
-## On a course the right column holds the map, profile, climb and riders: the workout follows
-## the metrics (R236). Without a course it leads that column, leaving the metrics room (R253).
+## On a course the workout follows the metrics (R236); without one it leads the column (R253).
 func _place_workout_panel(on_its_own: bool) -> void:
 	var column: VBoxContainer = %RightColumn if on_its_own else $HudColumn
 	if _workout_panel.get_parent() != column:
@@ -693,8 +681,7 @@ func _fit_navigation() -> void:
 	)
 	_hud.fit_height(maxf(size.y - 110.0 - hud_reserved, 160.0))
 	hud_column.size.x = maxf(260.0, hud_column.get_combined_minimum_size().x)
-	# The row of figures sits at the top centre, clear of the blocks at the edges, and the
-	# chart's panel begins under it (раздел В: «сверху по центру в одну строку», «центр свободен»).
+	# The row of figures sits at the top centre; the chart's panel begins under it (раздел В).
 	var top: Vector2 = _top_line.get_combined_minimum_size()
 	_top_line.size = Vector2(minf(top.x, size.x - 24.0), top.y)
 	_top_line.position = Vector2((size.x - _top_line.size.x) / 2.0, 16.0)
@@ -734,8 +721,7 @@ func _on_moment(moment: Dictionary) -> void:
 	_tell(MomentLines.figure(moment, _imperial), line)
 
 
-## A heads-up of a segment in its colour, with the chime but nothing to celebrate yet (R305):
-## its distance counts down while the card shows, and the card goes once the rider is there.
+## A heads-up of a segment in its colour, counting down until the rider is there (R305).
 func _tell_segment_ahead(moment: Dictionary, voice: String) -> void:
 	if voice == "off":
 		return
@@ -751,8 +737,7 @@ func _tell_segment_ahead(moment: Dictionary, voice: String) -> void:
 		_tell(first[0], first[1], UiTheme.SEGMENT_COLOR, "", true, live)
 
 
-## On a card in `accent`, or as `bar` (else `line`) in the overlay's: a moment, connection
-## (R249) or `heads_up` of what is coming, counting down by `live` (see `MomentCard.tell`).
+## On a card in `accent`, or `bar`/`line` in the overlay (R249; see `MomentCard.tell`).
 func _tell(
 	figure: String,
 	line: String,
@@ -777,8 +762,7 @@ func _on_control_requested(control: String) -> void:
 		if not _finished:
 			overlay_requested.emit(not is_overlay())
 	elif control == "pause":
-		# The remote's pause waits with the ride where it is: the pad rides over the overlay,
-		# which has no room for the menu.
+		# The remote's pause waits with the ride: the pad rides over the overlay.
 		_toggle_pause()
 	elif control in ["difficulty_up", "difficulty_down"]:
 		_step_difficulty(1 if control == "difficulty_up" else -1)
@@ -871,47 +855,66 @@ func _toggle_pause() -> void:
 	_show_paused(_jumps.take_pause() or _orqwa.set_paused(not _orqwa.is_paused()))
 
 
-## Esc, P, Space or the bar's button: the pause and the menu are one action. The ride is paused
-## by the core, which waits with the clock, the samples, the video and the road and frees the
-## trainer of its resistance, so nothing of the bike is set here; the menu then holds the ways
-## on, and the same key or button closes it and goes on with the ride.
+## Esc, P, Space or the bar's button: the pause and the menu are one action (the core pauses).
 func _pause_menu() -> void:
 	if _finished or _continuation_dialog.visible:
 		return
 	if _menu.visible:
 		_on_menu_resumed()
 		return
-	# The panel of actions keeps out of the menu: nothing of it stands under the card (24.12,
-	# запись Claude 15:15, п. 8).
+	# The panel of actions keeps out of the menu: nothing of it stands under the card (24.12).
 	_dock.close()
 	overlay_requested.emit(false)
 	_toggle_pause()
 	if not _finished and _orqwa.is_paused():
+		_menu.set_workout_available(_workout_can_end())
 		_menu.open()
 
 
-## The menu is closed, by its "Resume", by Esc, P, Enter, Space, or by the bar's button: the
-## ride goes on. A dialog can report closing twice (Enter presses what has the focus, which the
-## dialog also answers itself), so this follows the ride's state, not the menu's: a ride that is
-## no longer paused is left alone.
+## The menu is closed: the ride goes on. A dialog can report closing twice, so this follows the
+## ride's state, not the menu's: a ride that is no longer paused is left alone.
 func _on_menu_resumed() -> void:
 	_menu.dismiss()
 	if not _finished and _orqwa.is_paused():
 		_toggle_pause()
 
 
-## "Main menu": the ride is finished and saved, as "Finish ride" does, and the start page comes
-## back with the summary over it (R113). A rider leaving for the menu means a ride that is over
-## and belongs in History, so this path saves; losing the ride is the separate, confirmed
-## "Quit without saving", and a ride that recorded nothing goes home all the same.
+## Whether the paused ride's menu offers ending the workout: a solo workout only.
+func _workout_can_end() -> bool:
+	return not _workout.is_empty() and not _orqwa.group_status().get("workout_shared", false)
+
+
+## The menu's "End workout": the workout stops, the route (or the flat road) goes on as usual.
+func _on_menu_end_workout() -> void:
+	if _finished or not _workout_can_end():
+		return
+	if not _orqwa.has_method("end_workout"):
+		_menu.open.call_deferred()
+		return
+	var ended: bool = _orqwa.call("end_workout")
+	if not ended:
+		_menu.open.call_deferred()
+		return
+	_workout = {}
+	_options["workout"] = {}
+	_sync_ride_options()
+	_workout_panel.visible = false
+	var ftp: float = _orqwa.profile().get("ftp_w", 200.0)
+	_charts.show_plan({}, ftp)
+	_dock.set_mode(_orqwa.riding_along_video(), false, _simulating)
+	_sync_effort()
+	_show_toast(tr("Workout ended"))
+	_on_menu_resumed()
+
+
+## "Main menu": the ride is finished and saved, with the summary over the start page (R113);
+## losing the ride is the separate, confirmed "Quit without saving".
 func _on_menu_main_menu() -> void:
 	_leaving = true
 	_on_finish_requested()
 
 
-## Takes the rider to the start page once the ride is over, when "Main menu" asked for it: the
-## core emits `ride_saved` as it saves, so this runs from `_on_ride_saved`, and from
-## `_finish_ride` when there was nothing to save.
+## Takes the rider to the start page once the ride is over, when "Main menu" asked for it.
 func _go_home() -> void:
 	if not _leaving:
 		return
