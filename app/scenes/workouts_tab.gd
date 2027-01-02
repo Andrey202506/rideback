@@ -18,12 +18,26 @@ signal profile_change_requested
 signal plan_changed
 
 var _orqwa: OrqwaApp
-var _options: WorkoutOptions = WorkoutOptions.new(true)
+var _options: WorkoutOptions = WorkoutOptions.new(true, 250.0, 110.0)
 ## The structured workout chosen: what it is about and its steps.
 var _about: Label = Label.new()
 var _plan_chart: WorkoutEffortChart = WorkoutEffortChart.new()
 ## The effort the rider dragged the plan's FTP line to: 1.0 asks what the plan says (R345).
 var _effort: float = 1.0
+## The step chosen on the plan chart, -1 while none is.
+var _selected_step: int = -1
+## The FTP test's plan, kept as shown so a power typed on its chart reaches the ride.
+var _ftp_plan: Dictionary = {}
+var _ftp_plan_test: String = ""
+## The numeric handles of the plan chart: the effort as a percentage and the chosen step's power.
+var _edit_row: HBoxContainer = HBoxContainer.new()
+var _effort_field: SpinBox = SpinBox.new()
+var _step_caption: Label = Label.new()
+var _step_field: SpinBox = SpinBox.new()
+## The left card: the workout, its chart and the plan's buttons.
+var _left: VBoxContainer = VBoxContainer.new()
+## The rows whose control width follows the window: 320 on a wide page, 250 at the smallest one.
+var _adaptive_rows: Array[Control] = []
 var _import_dialog: FileDialog = FileDialog.new()
 var _editor: WorkoutEditor = WorkoutEditor.new()
 var _plan_buttons: HBoxContainer = HBoxContainer.new()
@@ -81,6 +95,8 @@ func bind(orqwa: OrqwaApp) -> void:
 func refresh() -> void:
 	if _orqwa != null:
 		_bike_line.show_profile(_orqwa.profile())
+	_ftp_plan = {}
+	_ftp_plan_test = ""
 	# First: asking lets go of what is no longer the rider's plan for today.
 	_fetch_planned()
 	var ftp: float = _orqwa.profile().get("ftp_w", 200.0)
@@ -126,22 +142,30 @@ func workout() -> Dictionary:
 
 ## The plan as it stands, before the effort the rider set (the chart draws this).
 func _plan() -> Dictionary:
-	return _options.plan() if _options.workout()["kind"] != "ftp_test" else _ftp_test_plan()
+	if _options.workout()["kind"] != "ftp_test":
+		return _options.plan()
+	var test: String = _options.workout()["test"]
+	if _ftp_plan.is_empty() or _ftp_plan_test != test:
+		_ftp_plan = _ftp_test_plan()
+		_ftp_plan_test = test
+	return _ftp_plan
 
 
 ## The plan's steps at the effort the rider set on its chart (R345): the shares of FTP are what
 ## the core rides, so they carry the effort, and the watts shown beside them follow.
 func _scaled(plan: Dictionary) -> Dictionary:
+	# The plan's own steps stay as the chart shows them; a copy carries the effort into the ride.
+	var scaled: Dictionary = plan.duplicate(true)
 	if absf(_effort - 1.0) < 0.005:
-		return plan
-	for step: Dictionary in plan.get("steps", []):
+		return scaled
+	for step: Dictionary in scaled.get("steps", []):
 		for key: String in ["from_pct", "to_pct", "from_w", "to_w"]:
 			if step.get(key) != null:
 				# The step's figures are Variants: read one as a typed value, as casting a Variant
 				# is unsafe for this project's typed-strict build (R345).
 				var value: float = step[key]
 				step[key] = value * _effort
-	return plan
+	return scaled
 
 
 ## Gets the chosen course's route and world ready; `ready_to_start` follows, at once without
@@ -197,17 +221,16 @@ func _init() -> void:
 	# The two cards stand side by side on a wide window and one under the other on a narrow one.
 	add_theme_constant_override("h_separation", 24)
 	add_theme_constant_override("v_separation", 24)
-	var left: VBoxContainer = VBoxContainer.new()
-	left.add_theme_constant_override("separation", 14)
+	_left.add_theme_constant_override("separation", 8)
 	var heading: Label = Label.new()
 	heading.text = tr("Workout")
 	heading.add_theme_font_size_override("font_size", UiTheme.TITLE)
-	left.add_child(heading)
+	_left.add_child(heading)
 	var intro: Label = Label.new()
 	intro.text = tr("Hold a power or a heart rate, or ride a structured workout step by step.")
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.add_theme_color_override("font_color", UiTheme.MUTED)
-	left.add_child(intro)
+	_left.add_child(intro)
 	# The words of the page's top, kept so `set_on_page` can ink them for the field the page
 	# stands on (24.12, запись Claude 19:30, п. 2: on the dark field white, in the light sheet
 	# of the settings dark).
@@ -215,16 +238,22 @@ func _init() -> void:
 	_page_intro = intro
 	var options_panel: PanelContainer = PanelContainer.new()
 	var options_rows: VBoxContainer = VBoxContainer.new()
-	options_rows.add_theme_constant_override("separation", 12)
+	options_rows.add_theme_constant_override("separation", 8)
 	options_rows.add_child(_options)
 	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Long author descriptions are cut to three lines here; the whole text stays in the tooltip.
+	_about.max_lines_visible = 3
 	_about.add_theme_color_override("font_color", UiTheme.MUTED)
 	# Descriptions are the authors' own.
 	_about.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	options_rows.add_child(_about)
-	_plan_chart.custom_minimum_size = Vector2(0, 140)
+	_plan_chart.custom_minimum_size = Vector2(0, 110)
 	options_rows.add_child(_plan_chart)
 	_plan_chart.effort_changed.connect(_on_effort)
+	_plan_chart.step_selected.connect(_on_step_selected)
+	_plan_chart.step_changed.connect(_on_step_changed)
+	_build_edit_row()
+	options_rows.add_child(_edit_row)
 	_plan_buttons.add_theme_constant_override("separation", 8)
 	_edit_button.pressed.connect(func() -> void: _editor.edit(_options.plan(), _ftp()))
 	_plan_buttons.add_child(_edit_button)
@@ -237,7 +266,7 @@ func _init() -> void:
 	_editor.deleted.connect(func() -> void: refresh())
 	add_child(_editor)
 	options_panel.add_child(options_rows)
-	left.add_child(options_panel)
+	_left.add_child(options_panel)
 	var planned_rows: VBoxContainer = VBoxContainer.new()
 	planned_rows.add_theme_constant_override("separation", 10)
 	planned_rows.add_child(UiTheme.caption(tr("Planned for today")))
@@ -248,11 +277,9 @@ func _init() -> void:
 	planned_rows.add_child(_planned_note)
 	_planned_panel.add_child(planned_rows)
 	_planned_panel.hide()
-	left.add_child(_planned_panel)
-	var left_scroll: ScrollContainer = UiTheme.scrolling(left)
-	left_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(left_scroll)
+	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_left.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_left)
 	_options.changed.connect(_show_plan)
 	_options.import_requested.connect(func() -> void: _import_dialog.popup_centered_ratio(0.7))
 	_import_dialog.title = tr("Choose a workout file")
@@ -282,10 +309,15 @@ func _init() -> void:
 	_where.item_selected.connect(_on_where_selected)
 	# Both cards' fields are the settings' rows: 320 wide, as tall as each other (MENYU.md,
 	# этап 5, п. 4).
-	right.add_child(UiTheme.row(tr("Where"), _where))
+	var where_row: Control = UiTheme.row(tr("Where"), _where, "", 250.0, 110.0)
+	right.add_child(where_row)
+	_adaptive_rows.append(where_row)
 	_overlay.text = ""
 	_overlay.tooltip_text = tr("Only the HUD, on top of other windows, e.g. over a video")
-	right.add_child(UiTheme.row(tr("Start as overlay"), _overlay))
+	var overlay_row: Control = UiTheme.row(tr("Start as overlay"), _overlay, "", 250.0, 110.0)
+	right.add_child(overlay_row)
+	_adaptive_rows.append(overlay_row)
+	right.add_child(_planned_panel)
 	_loading_bar.max_value = 1.0
 	_loading_bar.show_percentage = false
 	_loading_bar.custom_minimum_size = Vector2(0, 8)
@@ -312,6 +344,61 @@ func _init() -> void:
 	right.add_child(_start_button)
 	_panel.add_child(right)
 	add_child(_panel)
+	for row: Node in _options.get_children():
+		if row is PanelContainer:
+			_adaptive_rows.append(row as Control)
+	resized.connect(_on_resized)
+
+
+## The numeric handles under the plan chart: the FTP line as a percentage, and the power of the
+## step chosen on the chart. Both work for every structured workout and FTP test.
+func _build_edit_row() -> void:
+	_edit_row.add_theme_constant_override("separation", 8)
+	_edit_row.add_child(UiTheme.field_caption(tr("FTP")))
+	_effort_field.min_value = 40.0
+	_effort_field.max_value = 160.0
+	_effort_field.step = 1.0
+	_effort_field.value = 100.0
+	_effort_field.suffix = " %"
+	_effort_field.custom_minimum_size.x = 96.0
+	_effort_field.value_changed.connect(_on_effort_typed)
+	_edit_row.add_child(_effort_field)
+	var spacer: Control = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_edit_row.add_child(spacer)
+	_step_caption = UiTheme.field_caption(tr("Step"))
+	_step_caption.custom_minimum_size.x = 74.0
+	_step_caption.visible = false
+	_edit_row.add_child(_step_caption)
+	_step_field.min_value = 0.0
+	_step_field.max_value = 2000.0
+	_step_field.step = 1.0
+	_step_field.suffix = " " + Units.word("W")
+	_step_field.custom_minimum_size.x = 108.0
+	_step_field.editable = false
+	_step_field.visible = false
+	_step_field.value_changed.connect(_on_step_power_typed)
+	_edit_row.add_child(_step_field)
+	_edit_row.visible = false
+
+
+func _on_resized() -> void:
+	_fit_row_widths.call_deferred()
+
+
+## The fields keep the settings' 320 on a wide page; at the smallest window they give way to 250
+## so both cards and the whole plan chart fit without any scrolling (decision of 02.01).
+func _fit_row_widths() -> void:
+	var width: float = 320.0 if size.x >= 1080.0 else 250.0
+	for plate: Control in _adaptive_rows:
+		if not is_instance_valid(plate) or plate.get_child_count() == 0:
+			continue
+		var line: HBoxContainer = plate.get_child(0) as HBoxContainer
+		if line == null or line.get_child_count() < 2:
+			continue
+		var control: Control = line.get_child(1) as Control
+		if control != null and not is_equal_approx(control.custom_minimum_size.x, width):
+			control.custom_minimum_size.x = width
 
 
 ## The chosen FTP test's steps, to show it before and behind it while riding; for the ramp
@@ -345,9 +432,14 @@ func _ftp_test_plan() -> Dictionary:
 func _show_plan() -> void:
 	var plan: Dictionary = _plan()
 	_effort = 1.0
+	_selected_step = -1
 	_plan_chart.set_effort(1.0)
+	_plan_chart.clear_selection()
+	_effort_field.set_value_no_signal(100.0)
+	_clear_step_choice()
 	_about.visible = not plan.is_empty()
 	_plan_chart.visible = not plan.is_empty()
+	_edit_row.visible = not plan.is_empty()
 	var kind: String = _options.workout()["kind"]
 	_plan_buttons.visible = kind == "plan"
 	var copy: bool = WorkoutEditor.edited_as_copy(plan)
@@ -357,6 +449,7 @@ func _show_plan() -> void:
 		return
 	var description: String = plan["description"]
 	_about.text = description
+	_about.tooltip_text = description
 	var steps: Array = plan["steps"]
 	_plan_chart.set_steps(steps, _ftp())
 	plan_changed.emit()
@@ -365,7 +458,68 @@ func _show_plan() -> void:
 ## The rider moved the plan's effort: every step asks more or less of the same FTP.
 func _on_effort(effort: float) -> void:
 	_effort = effort
+	_effort_field.set_value_no_signal(roundi(effort * 100.0))
+	_refresh_step_field()
 	plan_changed.emit()
+
+
+## The rider typed the effort as a percentage instead of dragging the FTP line.
+func _on_effort_typed(value: float) -> void:
+	_effort = clampf(value / 100.0, WorkoutEffortChart.MIN_EFFORT, WorkoutEffortChart.MAX_EFFORT)
+	_plan_chart.set_effort(_effort)
+	_refresh_step_field()
+	plan_changed.emit()
+
+
+## A step was clicked on the chart: its power gets a numeric field of its own.
+func _on_step_selected(index: int) -> void:
+	_selected_step = index
+	_refresh_step_field()
+
+
+## The chart changed the chosen step's power by dragging it.
+func _on_step_changed(_index: int) -> void:
+	_refresh_step_field()
+	plan_changed.emit()
+
+
+## Shows the chosen step's current power in watts (the effort included), or empties the field.
+func _refresh_step_field() -> void:
+	var steps: Array = _plan().get("steps", [])
+	if _selected_step < 0 or _selected_step >= steps.size():
+		_clear_step_choice()
+		return
+	var step: Dictionary = steps[_selected_step]
+	if step.get("from_w") == null:
+		_step_caption.text = tr("Step %d") % (_selected_step + 1)
+		_step_caption.visible = true
+		_step_field.visible = true
+		_step_field.editable = false
+		_step_field.set_value_no_signal(0.0)
+		return
+	var from_w: float = step["from_w"]
+	var to_w: float = step["to_w"]
+	_step_caption.text = tr("Step %d") % (_selected_step + 1)
+	_step_caption.visible = true
+	_step_field.visible = true
+	_step_field.editable = true
+	_step_field.set_value_no_signal(roundf(maxf(from_w, to_w) * _effort))
+
+
+## Forgets the step chosen on the chart.
+func _clear_step_choice() -> void:
+	_step_caption.text = tr("Step")
+	_step_caption.visible = false
+	_step_field.visible = false
+	_step_field.editable = false
+	_step_field.set_value_no_signal(0.0)
+
+
+## The rider typed the chosen step's power: the chart and the plan take it at once.
+func _on_step_power_typed(value: float) -> void:
+	if _selected_step < 0 or not _step_field.editable:
+		return
+	_plan_chart.set_step_power(_selected_step, value / _effort)
 
 
 func _ftp() -> float:

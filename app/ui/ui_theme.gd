@@ -716,9 +716,14 @@ static func section(caption: String, on_page: bool = false) -> Control:
 	return rows
 
 
-## A row of a window: the name of the setting and the word under it, one control at the row's
-## end; the row keeps the height the settings are laid out in (Д, А).
-static func row(text: String, control: Control, hint: String = "", width: float = 320.0) -> Control:
+## A row of a window: the setting's name and its control at the end (Д, А).
+static func row(
+	text: String,
+	control: Control,
+	hint: String = "",
+	width: float = 320.0,
+	title_width: float = 140.0
+) -> Control:
 	var line: HBoxContainer = HBoxContainer.new()
 	line.add_theme_constant_override("separation", MIDDLE)
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -728,9 +733,8 @@ static func row(text: String, control: Control, hint: String = "", width: float 
 	titles.add_theme_constant_override("separation", 0)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	# The name of a setting keeps a width of its own, so its words never fall to one letter
-	# a line: the screenshot showed «Единицы» printed in a column (запись 17:35, п. 13).
-	titles.custom_minimum_size.x = 140
+	# The name of a setting keeps a width of its own, so its words never fall to one letter a line.
+	titles.custom_minimum_size.x = title_width
 	var label: Label = Label.new()
 	label.text = text
 	label.add_theme_font_override("font", font_semibold())
@@ -743,13 +747,10 @@ static func row(text: String, control: Control, hint: String = "", width: float 
 	if not hint.is_empty():
 		titles.add_child(hint_label(hint))
 	line.add_child(titles)
-	# The element stands at the right, the same 320 wide in every row (MENYU.md, этап 2, п. 2):
-	# no branch puts it under the name any more.
 	control.custom_minimum_size.x = width
 	control.size_flags_horizontal = Control.SIZE_SHRINK_END
 	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(control)
-	# The 1 px rule between rows and the 24 px at their sides (MENYU.md, этап 2, п. 1).
 	var plate: PanelContainer = PanelContainer.new()
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = Color(0, 0, 0, 0)

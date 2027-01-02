@@ -16,6 +16,7 @@ func _run() -> void:
 	_planned()
 	_course_choice()
 	await _layout()
+	await _chart_editing()
 	if not _failed:
 		print("WORKOUTS SMOKE TEST PASSED")
 	quit(1 if _failed else 0)
@@ -94,26 +95,21 @@ func _course_choice() -> void:
 	tab.free()
 
 
-## The page of the workouts (MENYU.md, этап 5, п. 4): the card on the right is as tall as its
-## content, not the page; the fields on the left and on the right have one width and height
-## (the settings' 320); a narrow window puts the cards one under the other.
+## The page of the workouts (02.01): both cards stand side by side with no scroll at the
+## smallest window; the whole chart and all its steps fit inside the page.
 func _layout() -> void:
 	var tab: WorkoutsTab = WorkoutsTab.new()
 	tab.theme = UiTheme.build()
 	root.add_child(tab)
+	tab._options.set_plans([_workout_plan()])
+	tab._options.set_workout({"kind": "plan", "id": "builtin:vo2max-5x3"})
+	tab._show_plan()
 	tab.size = Vector2(1440.0, 703.0)
-	for i: int in range(6):
+	for i: int in range(8):
 		await process_frame
 	var panel: PanelContainer = tab.get("_panel")
-	var left: Control = null
-	for child: Node in tab.get_children():
-		if child is ScrollContainer:
-			left = child as Control
-			break
-	if left == null:
-		_check(false, "the form stands in a scroll of its own")
-		tab.free()
-		return
+	var left: VBoxContainer = tab.get("_left")
+	var chart: WorkoutEffortChart = tab.get("_plan_chart")
 	_check(
 		absf(panel.size.y - panel.get_combined_minimum_size().y) <= 1.0,
 		(
@@ -140,12 +136,295 @@ func _layout() -> void:
 		)
 	)
 	_check(is_equal_approx(where.size.x, 320.0), "the width of the settings' rows: %s" % where.size)
-	tab.size = Vector2(944.0, 640.0)
+	_check(
+		(
+			chart.get_global_rect().end.y <= left.get_global_rect().end.y + 1.0
+			and left.get_global_rect().end.y <= tab.get_global_rect().end.y + 1.0
+		),
+		(
+			"the chart and the left card fit the page: %s, %s, %s"
+			% [chart.get_global_rect(), left.get_global_rect(), tab.get_global_rect()]
+		)
+	)
+	for child: Node in tab.get_children():
+		_check(not child is ScrollContainer, "the workout page has no scroll of its own")
+	# The smallest window: both cards stay side by side and everything fits without a scroll.
+	tab.size = Vector2(944.0, 522.0)
+	for i: int in range(8):
+		await process_frame
+	_check(tab.columns == 2, "the smallest window keeps the cards side by side: %d" % tab.columns)
+	_check(
+		panel.position.x > left.position.x,
+		"the second card stands to the right: %s" % panel.position
+	)
+	_check(
+		absf(where.size.x - 250.0) <= 1.0,
+		"the smallest window keeps the rows at 250: %s" % where.size.x
+	)
+	_check(
+		(
+			left.get_global_rect().end.y <= tab.get_global_rect().end.y + 1.0
+			and panel.get_global_rect().end.y <= tab.get_global_rect().end.y + 1.0
+		),
+		(
+			"both cards fit the smallest page: %s, %s, %s"
+			% [left.get_global_rect(), panel.get_global_rect(), tab.get_global_rect()]
+		)
+	)
+	_check(
+		chart.get_global_rect().end.y <= left.get_global_rect().end.y + 1.0,
+		(
+			"the chart is inside the left card: %s, %s"
+			% [chart.get_global_rect(), left.get_global_rect()]
+		)
+	)
+	var chart_steps: Array = chart.get("_steps")
+	_check(chart_steps.size() == 12, "the built-in plan has its 12 steps: %d" % chart_steps.size())
+	for index: int in range(chart_steps.size()):
+		var bounds: Vector2 = chart._step_bounds(index)
+		_check(
+			bounds.x >= 0.0 and bounds.y <= chart.size.x + 0.5 and bounds.y > bounds.x,
+			"step %d has its own room on the chart: %s in %s" % [index, bounds, chart.size]
+		)
+		_check(
+			chart._step_at((bounds.x + bounds.y) / 2.0) == index,
+			(
+				"step %d is found under the pointer: %d"
+				% [index, chart._step_at((bounds.x + bounds.y) / 2.0)]
+			)
+		)
+	# A planned workout adds a row to the right card and still keeps the page inside the window.
+	tab._show_planned([_plan("planned:today", "Sweet spot", "intervals.icu")])
 	for i: int in range(6):
 		await process_frame
-	_check(tab.columns == 1, "a narrow window puts the cards one under the other: %d" % tab.columns)
-	_check(panel.position.y >= left.position.y + left.size.y, "the second card stands below")
+	_check(
+		panel.get_global_rect().end.y <= tab.get_global_rect().end.y + 1.0,
+		(
+			"a planned row fits the right card and the page: %s, %s"
+			% [panel.get_global_rect(), tab.get_global_rect()]
+		)
+	)
 	tab.free()
+
+
+## The numeric FTP field, the selected step's power and its drag (02.01).
+func _chart_editing() -> void:
+	var tab: WorkoutsTab = WorkoutsTab.new()
+	tab.theme = UiTheme.build()
+	root.add_child(tab)
+	tab._options.set_plans([_workout_plan()])
+	tab._options.set_workout({"kind": "plan", "id": "builtin:vo2max-5x3"})
+	tab.size = Vector2(944.0, 522.0)
+	tab._show_plan()
+	for i: int in range(8):
+		await process_frame
+	var chart: WorkoutEffortChart = tab.get("_plan_chart")
+	var effort_field: SpinBox = tab.get("_effort_field")
+	var step_field: SpinBox = tab.get("_step_field")
+	var step_caption: Label = tab.get("_step_caption")
+	_check(
+		effort_field.visible and is_equal_approx(effort_field.value, 100.0),
+		"the FTP field shows 100 %"
+	)
+	_check(not step_field.visible, "no step field stands before a step is chosen")
+	effort_field.value = 150.0
+	for i: int in range(4):
+		await process_frame
+	_check(is_equal_approx(chart.effort(), 1.5), "typing 150 sets the effort: %s" % chart.effort())
+	_check(
+		is_equal_approx(chart.watts_scale(), 1.5),
+		"the bars are drawn at this effort: %s" % chart.watts_scale()
+	)
+	_check(
+		chart._line_y() >= 0.0 and chart._line_y() <= chart.size.y,
+		"the FTP line stays on the chart at 150 %%: %s of %s" % [chart._line_y(), chart.size.y]
+	)
+	var top: float = chart.top_w()
+	var chart_steps: Array = chart.get("_steps")
+	for step: Dictionary in chart_steps:
+		if step["from_w"] != null:
+			var from_w: float = step["from_w"]
+			var to_w: float = step["to_w"]
+			_check(
+				maxf(from_w, to_w) * 1.5 <= top + 0.5,
+				(
+					"every bar stays inside the chart at 150 %%: %s of %s"
+					% [maxf(from_w, to_w) * 1.5, top]
+				)
+			)
+	chart.select_step(1)
+	for i: int in range(4):
+		await process_frame
+	_check(step_field.visible and step_field.editable, "choosing a step opens its power field")
+	_check(step_caption.text == "Step 2", "the field names the chosen step: %s" % step_caption.text)
+	_check(
+		is_equal_approx(step_field.value, 345.0),
+		"the chosen step shows its power at this effort: %s" % step_field.value
+	)
+	step_field.value = 300.0
+	for i: int in range(4):
+		await process_frame
+	var plan: Dictionary = tab.call("_plan")
+	var plan_steps: Array = plan.get("steps", [])
+	var edited: Dictionary = plan_steps[1]
+	var edited_from: float = edited["from_w"]
+	var edited_to: float = edited["to_w"]
+	_check(
+		is_equal_approx(edited_from, 200.0) and is_equal_approx(edited_to, 200.0),
+		"typing 300 W keeps the base at 200 W for 150 %%: %s, %s" % [edited_from, edited_to]
+	)
+	_check(is_equal_approx(step_field.value, 300.0), "and the field keeps the typed figure")
+	var first_ride: Dictionary = tab.workout()
+	var second_ride: Dictionary = tab.workout()
+	for ride_plan: Dictionary in [first_ride["plan"], second_ride["plan"]]:
+		var ride_steps: Array = ride_plan["steps"]
+		var ride_step: Dictionary = ride_steps[1]
+		var ride_from: float = ride_step["from_w"]
+		var ride_pct: float = ride_step["from_pct"]
+		_check(
+			is_equal_approx(ride_from, 300.0) and is_equal_approx(ride_pct, 150.0),
+			"the ride gets the edited power once: %s W, %s %%" % [ride_from, ride_pct]
+		)
+	var kept_step: Dictionary = plan_steps[1]
+	var kept_from: float = kept_step["from_w"]
+	_check(is_equal_approx(kept_from, 200.0), "the plan itself is not scaled: %s" % kept_from)
+	effort_field.value = 100.0
+	for i: int in range(4):
+		await process_frame
+	# Clicking a bar chooses its step; dragging up changes that step's power.
+	var bounds: Vector2 = chart._step_bounds(3)
+	var press: Vector2 = Vector2((bounds.x + bounds.y) / 2.0, chart.size.y - 8.0)
+	chart._press(press)
+	for i: int in range(3):
+		await process_frame
+	var selected_index: int = chart.get("_selected")
+	_check(selected_index == 3, "a bar takes the step under the pointer: %d" % selected_index)
+	_check(
+		step_caption.text == "Step 4", "the field follows the clicked step: %s" % step_caption.text
+	)
+	_check(
+		is_equal_approx(step_field.value, 230.0),
+		"the clicked step shows its power: %s" % step_field.value
+	)
+	chart._drag_step(press.y - 20.0)
+	for i: int in range(3):
+		await process_frame
+	var dragged_plan: Dictionary = tab.call("_plan")
+	var dragged_steps: Array = dragged_plan["steps"]
+	var dragged: Dictionary = dragged_steps[3]
+	var dragged_from: float = dragged["from_w"]
+	_check(dragged_from > 260.0, "dragging up raises the chosen bar: %s W" % dragged_from)
+	_check(step_field.value > 260.0, "and the numeric field follows the bar: %s" % step_field.value)
+	chart._drag = WorkoutEffortChart.Drag.NONE
+	chart._held_top = -1.0
+	chart.queue_redraw()
+	# Hovering each step names its power; the handle drags the effort line.
+	for index: int in range(chart_steps.size()):
+		var step_bounds: Vector2 = chart._step_bounds(index)
+		chart._show_tip(Vector2((step_bounds.x + step_bounds.y) / 2.0, chart.size.y - 10.0))
+		var tip: Label = chart.get("_tip")
+		_check(
+			tip.visible and not tip.text.is_empty(),
+			"hovering step %d shows its tip: %s" % [index, tip.text]
+		)
+	chart._show_tip(
+		Vector2((chart._step_bounds(5).x + chart._step_bounds(5).y) / 2.0, chart.size.y - 10.0)
+	)
+	var watts_tip: Label = chart.get("_tip")
+	_check("230" in watts_tip.text, "the tip names the step's power: %s" % watts_tip.text)
+	var handle: Vector2 = Vector2(chart.size.x - 9.0, chart._line_y())
+	chart._press(handle)
+	var drag_mode: int = chart.get("_drag")
+	_check(
+		drag_mode == WorkoutEffortChart.Drag.EFFORT,
+		"the right handle takes the FTP line: %d" % drag_mode
+	)
+	chart._drag_effort(handle.y - 12.0)
+	_check(chart.effort() > 1.0, "dragging the line up raises the effort: %s" % chart.effort())
+	_check(
+		is_equal_approx(effort_field.value, roundf(chart.effort() * 100.0)),
+		"the typed field follows the dragged line: %s" % effort_field.value
+	)
+	check_line_on_chart(chart)
+	tab.free()
+
+
+func check_line_on_chart(chart: WorkoutEffortChart) -> void:
+	_check(
+		chart._line_y() >= 0.0 and chart._line_y() <= chart.size.y,
+		"the FTP line stays on the chart: %s of %s" % [chart._line_y(), chart.size.y]
+	)
+
+
+## The built-in VO2max 5 × 3: 12 steps, 5 peaks, for a rider with an FTP of 200 W.
+static func _workout_plan() -> Dictionary:
+	var steps: Array = [
+		{
+			"duration_s": 720.0,
+			"from_w": 90.0,
+			"to_w": 150.0,
+			"from_pct": 45.0,
+			"to_pct": 75.0,
+			"cadence": null,
+			"message": "",
+			"all_out": false,
+		},
+	]
+	for i: int in range(5):
+		(
+			steps
+			. append(
+				{
+					"duration_s": 180.0,
+					"from_w": 230.0,
+					"to_w": 230.0,
+					"from_pct": 115.0,
+					"to_pct": 115.0,
+					"cadence": 100.0,
+					"message": "Five times three minutes: hard but even.",
+					"all_out": false,
+				}
+			)
+		)
+		(
+			steps
+			. append(
+				{
+					"duration_s": 180.0,
+					"from_w": 100.0,
+					"to_w": 100.0,
+					"from_pct": 50.0,
+					"to_pct": 50.0,
+					"cadence": null,
+					"message": "",
+					"all_out": false,
+				}
+			)
+		)
+	(
+		steps
+		. append(
+			{
+				"duration_s": 600.0,
+				"from_w": 120.0,
+				"to_w": 80.0,
+				"from_pct": 60.0,
+				"to_pct": 40.0,
+				"cadence": null,
+				"message": "",
+				"all_out": false,
+			}
+		)
+	)
+	return {
+		"id": "builtin:vo2max-5x3",
+		"name": "VO2max 5 × 3",
+		"description": "Five 3-minute efforts at 115 % of FTP with as long to recover after each.",
+		"duration_s": 3120.0,
+		"builtin": true,
+		"planned": "",
+		"steps": steps,
+	}
 
 
 func _check(condition: bool, what: String) -> void:

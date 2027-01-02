@@ -37,10 +37,14 @@ var _ftp_w: float = -1.0
 ## The rows of the settings window (Claude 28.12, 16:30, п. 2): one column of UiTheme rows, the
 ## same fields and the same logic as the grid of the Workouts page.
 var _rows_style: bool = false
+var _row_width: float = 320.0
+var _row_title_width: float = 140.0
 
 
-func _init(rows_style: bool = false) -> void:
+func _init(rows_style: bool = false, row_width: float = 320.0, title_width: float = 140.0) -> void:
 	_rows_style = rows_style
+	_row_width = row_width
+	_row_title_width = title_width
 	if _rows_style:
 		columns = 1
 		add_theme_constant_override("h_separation", 0)
@@ -71,8 +75,13 @@ func _init(rows_style: bool = false) -> void:
 	_ftp_test.item_selected.connect(func(_index: int) -> void: _changed())
 	# Workout names are the authors' own.
 	_plan.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_import.text = tr("Import…")
-	_import.tooltip_text = tr("Add a ZWO, ERG, MRC or FIT workout file")
+	for option: OptionButton in [_kind, _zone, _plan, _ftp_test]:
+		UiTheme.narrowable(option)
+	_import.text = "+"
+	_import.custom_minimum_size.x = 36.0
+	_import.tooltip_text = (
+		"%s: %s" % [tr("Import…"), tr("Add a ZWO, ERG, MRC or FIT workout file")]
+	)
 	_import.pressed.connect(func() -> void: import_requested.emit())
 	for spin: SpinBox in [_power, _bpm, _min_power, _max_power]:
 		spin.value_changed.connect(func(_value: float) -> void: _changed())
@@ -244,11 +253,11 @@ func _row(caption: String, field: Control, kinds: Array[Kind], extra: Control = 
 			box.add_theme_constant_override("separation", UiTheme.NEAR)
 			field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			box.add_child(field)
-			extra.custom_minimum_size.x = 48.0
+			extra.custom_minimum_size.x = 36.0
 			extra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			box.add_child(extra)
 			element = box
-		var row: Control = UiTheme.row(caption, element)
+		var row: Control = UiTheme.row(caption, element, "", _row_width, _row_title_width)
 		add_child(row)
 		_rows.append([[row], kinds])
 		return

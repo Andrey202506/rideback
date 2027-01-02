@@ -1807,7 +1807,7 @@ msgstr ""
 msgid "FIT activities"
 msgstr ""
 
-#: app/scenes/analysis_tab.gd app/scenes/profile_tab.gd app/ui/profile_form.gd app/ui/rider_sheet.gd app/ui/workout_effort_chart.gd
+#: app/scenes/analysis_tab.gd app/scenes/profile_tab.gd app/scenes/workouts_tab.gd app/ui/profile_form.gd app/ui/rider_sheet.gd app/ui/workout_effort_chart.gd
 msgid "FTP"
 msgstr ""
 
@@ -4131,11 +4131,11 @@ msgstr ""
 msgid "Steepest"
 msgstr ""
 
-#: app/ui/workout_editor.gd
+#: app/scenes/workouts_tab.gd app/ui/workout_editor.gd
 msgid "Step"
 msgstr ""
 
-#: app/ui/workout_effort_chart.gd
+#: app/scenes/workouts_tab.gd app/ui/workout_effort_chart.gd
 msgid "Step %d"
 msgstr ""
 
