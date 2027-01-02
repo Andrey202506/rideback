@@ -18,7 +18,7 @@ signal profile_change_requested
 signal plan_changed
 
 var _orqwa: OrqwaApp
-var _options: WorkoutOptions = WorkoutOptions.new(true, 250.0, 110.0)
+var _options: WorkoutOptions = WorkoutOptions.new(true, 250.0, 100.0)
 ## The structured workout chosen: what it is about and its steps.
 var _about: Label = Label.new()
 var _plan_chart: WorkoutEffortChart = WorkoutEffortChart.new()
@@ -309,12 +309,12 @@ func _init() -> void:
 	_where.item_selected.connect(_on_where_selected)
 	# Both cards' fields are the settings' rows: 320 wide, as tall as each other (MENYU.md,
 	# этап 5, п. 4).
-	var where_row: Control = UiTheme.row(tr("Where"), _where, "", 250.0, 110.0)
+	var where_row: Control = UiTheme.row(tr("Where"), _where, "", 250.0, 100.0)
 	right.add_child(where_row)
 	_adaptive_rows.append(where_row)
 	_overlay.text = ""
 	_overlay.tooltip_text = tr("Only the HUD, on top of other windows, e.g. over a video")
-	var overlay_row: Control = UiTheme.row(tr("Start as overlay"), _overlay, "", 250.0, 110.0)
+	var overlay_row: Control = UiTheme.row(tr("Start as overlay"), _overlay, "", 250.0, 100.0)
 	right.add_child(overlay_row)
 	_adaptive_rows.append(overlay_row)
 	right.add_child(_planned_panel)
@@ -389,7 +389,7 @@ func _on_resized() -> void:
 ## The fields keep the settings' 320 on a wide page; at the smallest window they give way to 250
 ## so both cards and the whole plan chart fit without any scrolling (decision of 02.01).
 func _fit_row_widths() -> void:
-	var width: float = 320.0 if size.x >= 1080.0 else 250.0
+	var width: float = 320.0 if size.x >= 1080.0 else 260.0
 	for plate: Control in _adaptive_rows:
 		if not is_instance_valid(plate) or plate.get_child_count() == 0:
 			continue

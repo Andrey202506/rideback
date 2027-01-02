@@ -158,8 +158,8 @@ func _layout() -> void:
 		"the second card stands to the right: %s" % panel.position
 	)
 	_check(
-		absf(where.size.x - 250.0) <= 1.0,
-		"the smallest window keeps the rows at 250: %s" % where.size.x
+		absf(where.size.x - 260.0) <= 1.0,
+		"the smallest window keeps the rows at 260: %s" % where.size.x
 	)
 	_check(
 		(
