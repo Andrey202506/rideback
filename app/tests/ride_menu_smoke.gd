@@ -130,12 +130,11 @@ func _run() -> void:
 			column[index + 1].get_global_rect().position.y - column[index].get_global_rect().end.y
 		)
 		_check(absf(gap - 16.0) <= 1.0, "16 px between the ways: %s" % gap)
-	# The ride goes dark under the menu, and the card of ways carries no extra line: the title of
-	# the dialog says the ride is paused, and the line under it is taken out (24.12, запись
-	# Claude 16:20 по TSVETA: «Строку «Заезд на паузе: таймер…» убрать»). Nothing lies over a
-	# button, as the screenshot of 24.12 showed.
-	var dim: ColorRect = dock.get("_dim")
-	_check(dim.visible, "the ride is darkened under its menu")
+	# The ride stays bright under its menu (decision of 02.01), and the card of ways carries no
+	# extra line: the title of the dialog says the ride is paused, and the line under it is taken
+	# out (24.12, запись Claude 16:20 по TSVETA). Nothing lies over a button, as the screenshot of
+	# 24.12 showed.
+	_check(dock.get("_dim") == null, "the paused ride is not darkened")
 	_check(
 		menu.get_title() == tr("Ride paused"),
 		"the title carries the pause's word: %s" % menu.get_title()
@@ -284,6 +283,10 @@ func _run() -> void:
 	# The dock's steps change the ride's options too: opening the window again shows the new
 	# value, not the profile's default.
 	window.hide()
+	await create_timer(0.4).timeout
+	_check(menu.visible, "closing the devices' window brings the paused menu back")
+	_check(orqwa.is_paused(), "and the ride stays paused until the rider resumes it")
+	menu.hide()
 	ride._options["difficulty"] = 60.0
 	ride.call("_open_settings")
 	await create_timer(0.4).timeout

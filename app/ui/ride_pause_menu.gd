@@ -11,8 +11,9 @@ extends AcceptDialog
 ##
 ## The ride is paused by the core, which already waits with the clock, the samples, the video and
 ## the road, and frees the trainer of its resistance: the menu asks for nothing of the bike. The
-## ride behind the card goes dark (`RideDim`), and the pause line is the dialog's own label, a
-## row by itself under the title: nothing of it lies over a button (24.12, запись Claude 13:42).
+## ride behind the card keeps its picture (decision of 02.01: no darkening), and the pause line
+## is the dialog's own label, a row by itself under the title: nothing of it lies over a button
+## (24.12, запись Claude 13:42).
 ##
 ## One way ends the ride and keeps it: «Finish and save». Two buttons did that before, and they
 ## differed only in where the rider landed - the summary over the ride, or the start page with
@@ -97,6 +98,7 @@ func _build_actions() -> void:
 	UiTheme.navigation_button(_connection)
 	_connection.pressed.connect(
 		func() -> void:
+			_settings_asked = true
 			hide()
 			connection_requested.emit()
 	)

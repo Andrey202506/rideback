@@ -510,7 +510,6 @@ func _on_settings_closed() -> void:
 		and _menu.takes_settings_back()
 		and not _finished
 	):
-		_dock.show_dim(true)
 		_menu.open.call_deferred()
 
 
@@ -888,7 +887,6 @@ func _pause_menu() -> void:
 	overlay_requested.emit(false)
 	_toggle_pause()
 	if not _finished and _orqwa.is_paused():
-		_dock.show_dim(true)
 		_menu.open()
 
 
@@ -897,7 +895,6 @@ func _pause_menu() -> void:
 ## dialog also answers itself), so this follows the ride's state, not the menu's: a ride that is
 ## no longer paused is left alone.
 func _on_menu_resumed() -> void:
-	_dock.show_dim(false)
 	_menu.dismiss()
 	if not _finished and _orqwa.is_paused():
 		_toggle_pause()
@@ -958,7 +955,6 @@ func _on_ride_finished() -> void:
 func stop_presentation() -> void:
 	_finished = true
 	_pause_banner.hide()
-	_dock.show_dim(false)
 	_menu.dismiss()
 	if _settings_window != null:
 		_settings_window.hide()
