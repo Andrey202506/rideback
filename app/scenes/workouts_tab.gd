@@ -36,8 +36,10 @@ var _step_caption: Label = Label.new()
 var _step_field: SpinBox = SpinBox.new()
 ## The left card: the workout, its chart and the plan's buttons.
 var _left: VBoxContainer = VBoxContainer.new()
-## The rows whose control width follows the window: 320 on a wide page, 250 at the smallest one.
-var _adaptive_rows: Array[Control] = []
+## The rows whose control width follows the window: 320 on a wide page; at the smallest one the
+## left card keeps 300 for the plan's name and the right one gives way to 220.
+var _left_rows: Array[Control] = []
+var _right_rows: Array[Control] = []
 var _import_dialog: FileDialog = FileDialog.new()
 var _editor: WorkoutEditor = WorkoutEditor.new()
 var _plan_buttons: HBoxContainer = HBoxContainer.new()
@@ -311,12 +313,12 @@ func _init() -> void:
 	# этап 5, п. 4).
 	var where_row: Control = UiTheme.row(tr("Where"), _where, "", 250.0, 100.0)
 	right.add_child(where_row)
-	_adaptive_rows.append(where_row)
+	_right_rows.append(where_row)
 	_overlay.text = ""
 	_overlay.tooltip_text = tr("Only the HUD, on top of other windows, e.g. over a video")
 	var overlay_row: Control = UiTheme.row(tr("Start as overlay"), _overlay, "", 250.0, 100.0)
 	right.add_child(overlay_row)
-	_adaptive_rows.append(overlay_row)
+	_right_rows.append(overlay_row)
 	right.add_child(_planned_panel)
 	_loading_bar.max_value = 1.0
 	_loading_bar.show_percentage = false
@@ -346,7 +348,7 @@ func _init() -> void:
 	add_child(_panel)
 	for row: Node in _options.get_children():
 		if row is PanelContainer:
-			_adaptive_rows.append(row as Control)
+			_left_rows.append(row as Control)
 	resized.connect(_on_resized)
 
 
@@ -386,11 +388,17 @@ func _on_resized() -> void:
 	_fit_row_widths.call_deferred()
 
 
-## The fields keep the settings' 320 on a wide page; at the smallest window they give way to 250
-## so both cards and the whole plan chart fit without any scrolling (decision of 02.01).
+## The fields keep the settings' 320 on a wide page; at the smallest window the left card keeps
+## 300 for the plan's name and the right gives way to 220, so both cards and the whole plan
+## chart fit without any scrolling (decision of 02.01).
 func _fit_row_widths() -> void:
-	var width: float = 320.0 if size.x >= 1080.0 else 260.0
-	for plate: Control in _adaptive_rows:
+	var wide: bool = size.x >= 1080.0
+	_set_row_widths(_left_rows, 320.0 if wide else 304.0)
+	_set_row_widths(_right_rows, 320.0 if wide else 220.0)
+
+
+func _set_row_widths(rows: Array[Control], width: float) -> void:
+	for plate: Control in rows:
 		if not is_instance_valid(plate) or plate.get_child_count() == 0:
 			continue
 		var line: HBoxContainer = plate.get_child(0) as HBoxContainer
