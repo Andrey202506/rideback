@@ -3034,7 +3034,10 @@ impl OrqwaApp {
     /// Ends the current workout and leaves the ride going as an ordinary ride; false if none.
     #[func]
     fn end_workout(&mut self) -> bool {
-        self.command(|app| app.end_workout())
+        let Some(app) = self.app.as_mut() else {
+            return false;
+        };
+        app.end_workout()
     }
 
     /// The structured workouts to choose from (R21): `[{id, name, description, duration_s,
