@@ -245,12 +245,17 @@ func _run() -> void:
 	var captions: Array = []
 	var equal_tiles: bool = true
 	var first_tile: Control = tiles[0]
-	for node: Node in tiles:
-		var tile: Control = node as Control
-		if (
-			absf(tile.size.x - first_tile.size.x) > 1.0
-			or absf(tile.size.y - first_tile.size.y) > 1.0
-		):
+	# The wind tile is last and is wider when its forecast is known, so the arrow and speed stay
+	# on one line (decision of 30.12); the other cells keep equal widths.
+	for index: int in range(tiles.size()):
+		var tile: Control = tiles[index]
+		if index < tiles.size() - 1:
+			if (
+				absf(tile.size.x - first_tile.size.x) > 1.0
+				or absf(tile.size.y - first_tile.size.y) > 1.0
+			):
+				equal_tiles = false
+		elif tile.size.x < first_tile.size.x - 1.0 or absf(tile.size.y - first_tile.size.y) > 1.0:
 			equal_tiles = false
 	for label: Node in figures.find_children("*", "Label", true, false):
 		captions.append((label as Label).text)
@@ -260,7 +265,10 @@ func _run() -> void:
 		captions.any(func(text: String) -> bool: return text.begins_with("Time at")),
 		"and the time at the rider's FTP: %s" % [captions]
 	)
-	_check(equal_tiles, "the tiles share one row of equal cells: %s" % [first_tile.size])
+	_check(
+		equal_tiles,
+		"the tiles share one row, the wind tile fitting its line: %s" % [first_tile.size]
+	)
 	_check(
 		(
 			figures.get_global_rect().end.y <= map_card.get_global_rect().position.y + 0.5
