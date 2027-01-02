@@ -3915,6 +3915,21 @@ impl App {
         }
     }
 
+    /// Ends the current workout and leaves the ride going as an ordinary ride. A shared group
+    /// workout belongs to the group, so it cannot be ended by one rider alone. Returns whether
+    /// a workout was running.
+    pub fn end_workout(&mut self) -> bool {
+        if matches!(
+            self.group().phase,
+            group::Phase::Countdown | group::Phase::Riding
+        ) {
+            return false;
+        }
+        self.ride
+            .as_mut()
+            .is_some_and(|active| active.ride.end_workout())
+    }
+
     /// The active rider on their bike: mass from the profile, and the rolling resistance and
     /// drag area of the rider's bike type, riding position and the surface the current ride
     /// rolls on (R13). Road on tarmac in the hoods gives exactly the setup RideBack always used.

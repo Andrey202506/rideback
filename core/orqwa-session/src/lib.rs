@@ -387,6 +387,16 @@ impl Ride {
         }
     }
 
+    /// Ends the current workout and leaves the ride going as an ordinary ride: the trainer
+    /// follows the road again. Returns whether a workout was running.
+    pub fn end_workout(&mut self) -> bool {
+        if self.workout.take().is_none() {
+            return false;
+        }
+        self.last_control = None;
+        true
+    }
+
     /// The rider changed their profile during the ride (R98): their weight moves them from
     /// now on, a structured workout's powers follow the new FTP, and the drivetrain shifts at
     /// once. Switched to virtual gears, the ride starts from the gear nearest the real one;
@@ -1704,6 +1714,29 @@ mod tests {
         let controls = pedal(&mut ride, 230.0, 1);
 
         assert_eq!(controls, [TrainerControl::TargetPower(Watts(230.0))]);
+    }
+
+    #[test]
+    fn ending_a_workout_leaves_an_ordinary_ride_going() {
+        let mut ride = Ride::workout(Workout::ConstantPower(Watts(200.0)), RideConfig::default());
+        pedal(&mut ride, 200.0, 10);
+        assert!(ride.state().workout.is_some());
+
+        assert!(ride.end_workout());
+
+        assert!(ride.state().workout.is_none());
+        assert!(
+            !ride.is_finished(),
+            "without a route an ordinary ride goes on"
+        );
+        let controls = pedal(&mut ride, 200.0, 2);
+        assert!(
+            controls
+                .iter()
+                .any(|control| matches!(control, TrainerControl::Simulation(_))),
+            "the trainer follows the road again: {controls:?}"
+        );
+        assert!(!ride.end_workout(), "no workout is left to end");
     }
 
     /// A rider whose heart rate the controller estimates from a 200 W FTP and 185 bpm maximum.

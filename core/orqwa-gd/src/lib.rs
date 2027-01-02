@@ -3031,6 +3031,12 @@ impl OrqwaApp {
         }
     }
 
+    /// Ends the current workout and leaves the ride going as an ordinary ride; false if none.
+    #[func]
+    fn end_workout(&mut self) -> bool {
+        self.command(|app| app.end_workout())
+    }
+
     /// The structured workouts to choose from (R21): `[{id, name, description, duration_s,
     /// builtin, steps}]`, the built-in ones first. `steps` are `[{duration_s, from_w, to_w,
     /// from_pct, to_pct, cadence, message, all_out}]`: power in watts for the active rider's FTP
