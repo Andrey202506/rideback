@@ -520,7 +520,7 @@ func _start_workout() -> void:
 		return
 	# On a course, its world looks as last chosen on the course page.
 	var options: Dictionary = _detail.ride_options()
-	if _workout_on_course:
+	if _workout_on_course and not _workouts.rides_along_video():
 		var prepared: bool = await WorldPreparation.prepare(
 			_world,
 			_orqwa,

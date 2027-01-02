@@ -4200,3 +4200,9 @@ msgstr "Training beenden und die Fahrt normal fortsetzen"
 
 msgid "Workout ended"
 msgstr "Training beendet"
+
+msgid "View"
+msgstr "Ansicht"
+
+msgid "On a course, the trainer holds the workout's power while you ride along its video"
+msgstr "Auf einer Strecke hält der Trainer die Trainingsleistung, während du dem Video folgst"

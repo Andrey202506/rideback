@@ -471,7 +471,7 @@ msgstr ""
 msgid "Allow videos"
 msgstr ""
 
-#: app/scenes/course_detail.gd
+#: app/scenes/course_detail.gd app/scenes/workouts_tab.gd
 msgid "Along the video"
 msgstr ""
 
@@ -2363,7 +2363,7 @@ msgstr ""
 msgid "Import…"
 msgstr ""
 
-#: app/scenes/course_detail.gd
+#: app/scenes/course_detail.gd app/scenes/workouts_tab.gd
 msgid "In 3D"
 msgstr ""
 
@@ -3073,6 +3073,10 @@ msgstr ""
 
 #: app/ui/graphics_settings.gd app/ui/group_voice_dialog.gd
 msgid "On"
+msgstr ""
+
+#: app/scenes/workouts_tab.gd
+msgid "On a course, the trainer holds the workout's power while you ride along its video"
 msgstr ""
 
 #: app/scenes/workouts_tab.gd
@@ -4817,6 +4821,10 @@ msgstr ""
 
 #: app/scenes/courses_tab.gd
 msgid "Videos with GPS, route videos (Incyclist .xml, Tacx .rlv)"
+msgstr ""
+
+#: app/scenes/workouts_tab.gd
+msgid "View"
 msgstr ""
 
 #: app/scenes/ride_summary_dialog.gd

@@ -45,8 +45,13 @@ var _editor: WorkoutEditor = WorkoutEditor.new()
 var _plan_buttons: HBoxContainer = HBoxContainer.new()
 var _edit_button: Button = Button.new()
 var _where: OptionButton = OptionButton.new()
+## How a video course is ridden: in 3D, or along its video (02.01). Shown only for such a course.
+var _view_row: Control = null
+var _video_choice: OptionButton = OptionButton.new()
 ## The course of each entry of `_where` after the first ("on its own").
 var _course_paths: PackedStringArray = PackedStringArray()
+## Whether each course of `_course_paths` has a video.
+var _course_videos: Dictionary[String, bool] = {}
 var _overlay: CheckBox = CheckBox.new()
 var _start_button: Button = Button.new()
 ## The bike, surface and position the workout will use, above Start (R343).
@@ -108,6 +113,7 @@ func refresh() -> void:
 	var chosen: String = course_path()
 	_where.clear()
 	_course_paths.clear()
+	_course_videos.clear()
 	_where.add_item(tr("On its own (HUD only)"))
 	for course: Dictionary in _orqwa.courses():
 		var located: bool = course.get("located", true)
@@ -117,9 +123,10 @@ func refresh() -> void:
 		_where.add_item(course_name)
 		var path: String = course["path"]
 		_course_paths.append(path)
+		_course_videos[path] = not str(course.get("video", "")).is_empty()
 	var index: int = _course_paths.find(chosen)
 	_where.select(index + 1 if index >= 0 else 0)
-	_update_where_tooltip()
+	_sync_view_row()
 
 
 ## The chosen course's file, or "" to ride on its own.
@@ -314,6 +321,15 @@ func _init() -> void:
 	var where_row: Control = UiTheme.row(tr("Where"), _where, "", 250.0, 100.0)
 	right.add_child(where_row)
 	_right_rows.append(where_row)
+	_video_choice.add_item(tr("In 3D"))
+	_video_choice.add_item(tr("Along the video"))
+	_video_choice.select(1)
+	UiTheme.narrowable(_video_choice)
+	_video_choice.item_selected.connect(func(_index: int) -> void: _on_video_view_changed())
+	_view_row = UiTheme.row(tr("View"), _video_choice, "", 250.0, 100.0)
+	_view_row.visible = false
+	right.add_child(_view_row)
+	_right_rows.append(_view_row)
 	_overlay.text = ""
 	_overlay.tooltip_text = tr("Only the HUD, on top of other windows, e.g. over a video")
 	var overlay_row: Control = UiTheme.row(tr("Start as overlay"), _overlay, "", 250.0, 100.0)
@@ -625,21 +641,38 @@ func _import(picked: String) -> void:
 func _update_where_tooltip() -> void:
 	if _where.selected < 0:
 		return
-	_where.tooltip_text = (
-		"%s\n%s"
-		% [
-			_where.get_item_text(_where.selected),
-			tr(
-				"On a course, the trainer holds the workout's power while you ride through its 3D world"
-			),
-		]
+	var hint: String = tr(
+		"On a course, the trainer holds the workout's power while you ride through its 3D world"
 	)
+	if rides_along_video():
+		hint = tr(
+			"On a course, the trainer holds the workout's power while you ride along its video"
+		)
+	_where.tooltip_text = "%s\n%s" % [_where.get_item_text(_where.selected), hint]
 
 
 func _on_where_selected(_index: int) -> void:
-	_update_where_tooltip()
+	_sync_view_row()
 	if not _loading_route and not _building and not _preparing_scene:
 		_log.clear()
+
+
+## A video course offers the choice of riding along its video or in 3D; any other rides in 3D.
+func _sync_view_row() -> void:
+	var has_video: bool = _course_videos.get(course_path(), false)
+	_view_row.visible = has_video
+	if has_video:
+		_video_choice.select(1)
+	_update_where_tooltip()
+
+
+func _on_video_view_changed() -> void:
+	_update_where_tooltip()
+
+
+## Whether the chosen course is ridden along its video rather than in 3D.
+func rides_along_video() -> bool:
+	return _view_row != null and _view_row.visible and _video_choice.selected == 1
 
 
 func _on_start_pressed() -> void:
@@ -652,10 +685,13 @@ func _on_route_loaded(_route: Dictionary) -> void:
 		_build()
 
 
-## The course's route is there: its world next, ridden in 3D even if it has a video (R58).
+## The course's route is there: its world next (R58), or its video when that was chosen (02.01).
 func _build() -> void:
 	_loading_route = false
-	_orqwa.ride_along_video(false)
+	_orqwa.ride_along_video(rides_along_video())
+	if rides_along_video():
+		_done()
+		return
 	var radius: float = RideWorld.upload_radius(
 		_orqwa.graphics_quality(), _orqwa.graphics_options()
 	)

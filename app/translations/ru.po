@@ -5431,3 +5431,9 @@ msgstr "Остановить тренировку и продолжить зае
 
 msgid "Workout ended"
 msgstr "Тренировка завершена"
+
+msgid "View"
+msgstr "Вид"
+
+msgid "On a course, the trainer holds the workout's power while you ride along its video"
+msgstr "На маршруте тренажёр держит мощность тренировки, пока вы едете вдоль видео"

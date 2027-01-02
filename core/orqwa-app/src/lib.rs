@@ -3771,16 +3771,26 @@ impl App {
         if self.trainer.is_none() {
             return Err(AppError::NoTrainer);
         }
-        if !self.prepare_ride() || (on_course && self.builds.failed) {
+        if !self.prepare_ride() || (on_course && self.builds.failed && self.view == View::World) {
             return Err(AppError::CourseNotReady);
         }
         let config = self.ride_config(Percent(100.0), descent);
         if on_course {
             let route = self.route.clone().ok_or(AppError::NoRoute)?;
-            self.view = View::World;
+            let along = self.video.as_ref().filter(|_| self.view == View::Video);
+            let player = along
+                .map(|v| video::VideoPlayer::open(&v.video))
+                .transpose()
+                .map_err(|e| AppError::Reported(Failure::new(Kind::PlayVideo, e)))?;
+            let sound = along.and_then(|v| {
+                video::SoundPlayer::open(&v.video)
+                    .inspect_err(|error| warn!(%error, "no sound for the video"))
+                    .ok()
+                    .flatten()
+            });
             let records = self.records_for(&route);
             let ride = Ride::new(route, config).with_workout(workout);
-            self.begin(ride, None, records, None, (None, None));
+            self.begin(ride, None, records, None, (player, sound));
         } else {
             let ride = Ride::workout(workout, config);
             let records = RouteRecords::default();

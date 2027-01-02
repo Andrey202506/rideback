@@ -269,6 +269,57 @@ func _along_video() -> void:
 	_check(not _world.visible, "the 3D world stays hidden behind the video")
 	_back_home()
 	_world.set_process(true)
+	# A workout on the video course can be ridden along the video too (02.01).
+	await _workout_along_video(course)
+
+
+func _workout_along_video(course: Dictionary) -> void:
+	var workouts: WorkoutsTab = _start.get("_workouts")
+	workouts.refresh()
+	var paths: PackedStringArray = workouts.get("_course_paths")
+	var path: String = course["path"]
+	var at: int = paths.find(path)
+	_check(at >= 0, "the video course is offered for workouts")
+	workouts._where.select(at + 1)
+	workouts._where.item_selected.emit(at + 1)
+	await process_frame
+	var view_row: Control = workouts.get("_view_row")
+	var video_choice: OptionButton = workouts.get("_video_choice")
+	_check(view_row.visible, "a video course offers how to ride the workout")
+	_check(video_choice.item_count == 2, "3D or along the video: %d" % video_choice.item_count)
+	_check(workouts.rides_along_video(), "along the video is the default for a video course")
+	video_choice.select(0)
+	video_choice.item_selected.emit(0)
+	_check(not workouts.rides_along_video(), "the 3D view can still be chosen")
+	video_choice.select(1)
+	video_choice.item_selected.emit(1)
+	_check(workouts.rides_along_video(), "and back along the video")
+	if not _orqwa.has_method("end_workout"):
+		return
+	_world.set_process(false)
+	workouts.call("_on_start_pressed")
+	await _wait_until(func() -> bool: return _starts == 7, "a workout along the video starts")
+	_check(_orqwa.riding_along_video(), "the workout plays the video")
+	var state: Dictionary = _orqwa.ride_state()
+	_check(not state.is_empty() and state.get("workout") != null, "the workout runs")
+	_check(not _world.visible, "no 3D world behind the workout video")
+	var ride: RideScreen = _main.get_node("RideScreen")
+	ride.call("_pause_menu")
+	await create_timer(0.4).timeout
+	var menu: RidePauseMenu = ride.get("_menu")
+	var end_button: Button = menu.get("_end_workout")
+	_check(menu.visible and end_button.visible, "the paused workout offers End workout")
+	end_button.pressed.emit()
+	await create_timer(0.6).timeout
+	state = _orqwa.ride_state()
+	_check(
+		not state.is_empty() and state.get("workout") == null,
+		"ending the workout leaves the ride on its route"
+	)
+	_check(_orqwa.riding_along_video(), "the video keeps playing")
+	_check(not _orqwa.is_paused(), "and the ride resumes")
+	_back_home()
+	_world.set_process(true)
 
 
 func _still_loading(what: String) -> void:

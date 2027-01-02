@@ -207,6 +207,23 @@ func _layout() -> void:
 			% [panel.get_global_rect(), tab.get_global_rect()]
 		)
 	)
+	# A video course adds the view choice; the page still fits the smallest window.
+	tab._where.add_item("Video course")
+	tab._course_paths.append("video-course")
+	tab._course_videos["video-course"] = true
+	tab._where.select(tab._where.item_count - 1)
+	tab._where.item_selected.emit(tab._where.selected)
+	for i: int in range(6):
+		await process_frame
+	var view_row: Control = tab.get("_view_row")
+	_check(view_row.visible and tab.rides_along_video(), "a video course offers video")
+	_check(
+		panel.get_global_rect().end.y <= tab.get_global_rect().end.y + 1.0,
+		(
+			"the view row fits the right card and the page: %s, %s"
+			% [panel.get_global_rect(), tab.get_global_rect()]
+		)
+	)
 	tab.free()
 
 
